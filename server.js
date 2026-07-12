@@ -4,7 +4,17 @@ const fetch = (...args) => import('node-fetch').then(({default: f}) => f(...args
 const Parser = require('rss-parser');
 
 const app = express();
-const parser = new Parser();
+const parser = new Parser({
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Cache-Control': 'no-cache',
+    'Pragma': 'no-cache'
+  },
+  timeout: 15000,
+  maxRedirects: 5
+});
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
@@ -14,12 +24,40 @@ app.use(express.json());
 const GHOST_URL = process.env.GHOST_URL || 'https://copywithkunal.ghost.io';
 const GHOST_ADMIN_KEY = process.env.GHOST_ADMIN_KEY || '';
 
-// ── RSS SOURCES ──
+// ── RSS SOURCES — multiple fallback URLs per source ──
 const RSS_SOURCES = [
-  { id: 'afaqs', name: 'afaqs', url: 'https://www.afaqs.com/rss/news.xml' },
-  { id: 'e4m', name: 'e4m', url: 'https://www.exchange4media.com/rss/news.xml' },
-  { id: 'campaign', name: 'Campaign India', url: 'https://www.campaignindia.in/rss' },
-  { id: 'storyboard', name: 'Storyboard18', url: 'https://www.storyboard18.com/feed' }
+  { 
+    id: 'afaqs', name: 'afaqs', 
+    urls: [
+      'https://www.afaqs.com/rss/news.xml',
+      'https://www.afaqs.com/rss/advertising.xml',
+      'https://www.afaqs.com/rss/media.xml'
+    ]
+  },
+  { 
+    id: 'e4m', name: 'e4m', 
+    urls: [
+      'https://www.exchange4media.com/rss/news.xml',
+      'https://www.exchange4media.com/rss/advertising-news.xml',
+      'https://www.exchange4media.com/rss/digital-news.xml'
+    ]
+  },
+  { 
+    id: 'campaign', name: 'Campaign India', 
+    urls: [
+      'https://www.campaignindia.in/rss',
+      'https://www.campaignindia.in/rss/news',
+      'https://www.campaignindia.in/feed'
+    ]
+  },
+  { 
+    id: 'storyboard', name: 'Storyboard18', 
+    urls: [
+      'https://www.storyboard18.com/feed',
+      'https://www.storyboard18.com/rss',
+      'https://www.storyboard18.com/feed/news'
+    ]
+  }
 ];
 
 // ── TAG GUESSER ──
@@ -57,25 +95,36 @@ app.get('/', (req, res) => {
 app.get('/api/scan', async (req, res) => {
   const results = [];
   for (const source of RSS_SOURCES) {
-    try {
-      const feed = await parser.parseURL(source.url);
-      const items = feed.items.slice(0, 10).map(item => ({
-        id: Buffer.from(item.link || item.title || '').toString('base64').slice(0, 16),
-        source: source.id,
-        sourceName: source.name,
-        title: item.title || '',
-        excerpt: (item.contentSnippet || item.content || item.summary || '').slice(0, 250),
-        link: item.link || '',
-        pubDate: item.pubDate || item.isoDate || '',
-        tag: guessTag(item.title || '', item.contentSnippet || ''),
-        status: 'pending',
-        rewrite: null,
-        isFallback: false
-      }));
-      results.push(...items);
-      console.log(`✓ ${items.length} stories from ${source.name}`);
-    } catch (e) {
-      console.log(`✗ Failed to fetch ${source.name}: ${e.message}`);
+    let fetched = false;
+    for (const url of source.urls) {
+      try {
+        console.log(`Trying ${source.name}: ${url}`);
+        const feed = await parser.parseURL(url);
+        if (feed.items && feed.items.length) {
+          const items = feed.items.slice(0, 10).map(item => ({
+            id: Buffer.from(item.link || item.title || '').toString('base64').slice(0, 16),
+            source: source.id,
+            sourceName: source.name,
+            title: item.title || '',
+            excerpt: (item.contentSnippet || item.content || item.summary || '').slice(0, 250),
+            link: item.link || '',
+            pubDate: item.pubDate || item.isoDate || '',
+            tag: guessTag(item.title || '', item.contentSnippet || ''),
+            status: 'pending',
+            rewrite: null,
+            isFallback: false
+          }));
+          results.push(...items);
+          console.log(`✓ ${items.length} stories from ${source.name} via ${url}`);
+          fetched = true;
+          break;
+        }
+      } catch (e) {
+        console.log(`✗ Failed ${url}: ${e.message}`);
+      }
+    }
+    if (!fetched) {
+      console.log(`✗ All URLs failed for ${source.name}`);
     }
   }
   res.json({ stories: results, count: results.length, timestamp: new Date().toISOString() });
