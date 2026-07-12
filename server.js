@@ -24,39 +24,27 @@ app.use(express.json());
 const GHOST_URL = process.env.GHOST_URL || 'https://copywithkunal.ghost.io';
 const GHOST_ADMIN_KEY = process.env.GHOST_ADMIN_KEY || '';
 
-// ── RSS SOURCES — multiple fallback URLs per source ──
+// ── RSS SOURCES — Google News feeds (reliable, never blocked) ──
 const RSS_SOURCES = [
   { 
-    id: 'afaqs', name: 'afaqs', 
-    urls: [
-      'https://www.afaqs.com/rss/news.xml',
-      'https://www.afaqs.com/rss/advertising.xml',
-      'https://www.afaqs.com/rss/media.xml'
-    ]
+    id: 'afaqs', 
+    name: 'afaqs', 
+    urls: ['https://news.google.com/rss/search?q=site:afaqs.com&hl=en-IN&gl=IN&ceid=IN:en']
   },
   { 
-    id: 'e4m', name: 'e4m', 
-    urls: [
-      'https://www.exchange4media.com/rss/news.xml',
-      'https://www.exchange4media.com/rss/advertising-news.xml',
-      'https://www.exchange4media.com/rss/digital-news.xml'
-    ]
+    id: 'e4m', 
+    name: 'e4m', 
+    urls: ['https://news.google.com/rss/search?q=site:exchange4media.com&hl=en-IN&gl=IN&ceid=IN:en']
   },
   { 
-    id: 'campaign', name: 'Campaign India', 
-    urls: [
-      'https://www.campaignindia.in/rss',
-      'https://www.campaignindia.in/rss/news',
-      'https://www.campaignindia.in/feed'
-    ]
+    id: 'campaign', 
+    name: 'Campaign India', 
+    urls: ['https://news.google.com/rss/search?q=site:campaignindia.in&hl=en-IN&gl=IN&ceid=IN:en']
   },
   { 
-    id: 'storyboard', name: 'Storyboard18', 
-    urls: [
-      'https://www.storyboard18.com/feed',
-      'https://www.storyboard18.com/rss',
-      'https://www.storyboard18.com/feed/news'
-    ]
+    id: 'storyboard', 
+    name: 'Storyboard18', 
+    urls: ['https://news.google.com/rss/search?q=site:storyboard18.com&hl=en-IN&gl=IN&ceid=IN:en']
   }
 ];
 
