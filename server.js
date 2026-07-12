@@ -89,7 +89,11 @@ app.get('/api/scan', async (req, res) => {
         console.log(`Trying ${source.name}: ${url}`);
         const feed = await parser.parseURL(url);
         if (feed.items && feed.items.length) {
-          const items = feed.items.slice(0, 10).map(item => ({
+        const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
+          const items = feed.items.filter(item => {
+            const pubDate = new Date(item.pubDate || item.isoDate || 0);
+            return pubDate > twelveHoursAgo;
+          }).slice(0, 10).map(item => ({
             id: Buffer.from(item.link || item.title || '').toString('base64').slice(0, 16),
             source: source.id,
             sourceName: source.name,
